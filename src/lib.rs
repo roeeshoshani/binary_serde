@@ -78,7 +78,34 @@
 
 use core::marker::PhantomData;
 
-pub use binary_serde_macros::{binary_serde_bitfield, BinarySerde};
+/// an attribute for defining bitfields and implementing the `BinarySerde` trait for them.
+///
+/// you should add the `#[bits(...)]` attribute on each of the fields to specify their bit length.
+///
+/// the fields are treated as lsb first.
+///
+/// you can use any type that implements the `BinarySerde` trait as the type of a field in the bitfield.
+///
+/// # Example
+///
+/// ```
+/// use binary_serde::binary_serde_bitfield;
+///
+/// #[derive(Debug, Default, PartialEq, Eq)]
+/// #[binary_serde_bitfield]
+/// struct Elf32RelocationInfo {
+///     #[bits(8)]
+///     ty: u8,
+///
+///     #[bits(24)]
+///     symbol_index: u32,
+/// }
+/// ```
+pub use binary_serde_macros::binary_serde_bitfield;
+
+/// a derive macro for automatically implementing the `BinarySerde` trait.
+pub use binary_serde_macros::BinarySerde;
+
 use recursive_array::{
     recursive_array_type_of_size, EmptyRecursiveArray, RecursiveArray, RecursiveArrayMultiplier,
     RecursiveArraySingleItem,
