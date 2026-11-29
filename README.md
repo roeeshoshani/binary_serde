@@ -33,7 +33,7 @@ this crate provides a feature flag called `std` which enables a bunch of std rel
 ## Example
 a simple example of serializing and deserializing an elf 32 bit relocation entry:
 ```rust
-use binary_serde::{binary_serde_bitfield, BinarySerde, Endianness};
+use binary_serde::{binary_serde_bitfield, BinarySerde, Endianness, BitfieldBitOrder};
 
 #[derive(Debug, BinarySerde, Default, PartialEq, Eq)]
 #[repr(u8)]
