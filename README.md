@@ -1,5 +1,7 @@
 # binary_serde
 
+<!-- cargo-rdme start -->
+
 this is a crate which allows serializing and deserializing rust structs into a packed binary format.
 
 the format does exactly what you expect it to do, it just serializes all fields in order,
@@ -76,4 +78,4 @@ fn main() {
 }
 ```
 
-License: MIT
+<!-- cargo-rdme end -->
