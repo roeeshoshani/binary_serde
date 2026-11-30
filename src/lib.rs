@@ -208,7 +208,7 @@ pub enum DeserializeError {
 /// an error which can occur while deserializing from a data stream.
 #[derive(Debug, Error)]
 pub enum DeserializeFromError {
-    /// an io error has occured while reading from the stream.
+    /// an io error has occurred while reading from the stream.
     #[error("io error while reading from stream")]
     IoError(
         #[from]
@@ -216,7 +216,7 @@ pub enum DeserializeFromError {
         std::io::Error,
     ),
 
-    /// a deserialization error occured while trying to deserialize the bytes that were read from the stream.
+    /// a deserialization error occurred while trying to deserialize the bytes that were read from the stream.
     #[error("deserialization error")]
     DeserializeError(
         #[from]
@@ -228,7 +228,7 @@ pub enum DeserializeFromError {
 /// an error which can occur while serializing/deserializing to/from a safe buffer serializer/deserializer.
 #[derive(Debug, Error)]
 pub enum BinarySerdeBufSafeError {
-    /// a deserialization error occured while trying to deserialize the bytes that were read from the buffer.
+    /// a deserialization error occurred while trying to deserialize the bytes that were read from the buffer.
     #[error("deserialization error")]
     DeserializeError(
         #[from]
@@ -287,12 +287,12 @@ impl BinarySerializerToVec {
         &self.buf
     }
 
-    /// returns a refernece to the underlying buffer of the serializer.
+    /// returns a reference to the underlying buffer of the serializer.
     pub fn buffer(&self) -> &Vec<u8> {
         &self.buf
     }
 
-    /// returns a mutable refernece to the underlying buffer of the serializer.
+    /// returns a mutable reference to the underlying buffer of the serializer.
     pub fn buffer_mut(&mut self) -> &mut Vec<u8> {
         &mut self.buf
     }
@@ -337,12 +337,12 @@ impl<W: std::io::Write> BinarySerializerToStream<W> {
         self.stream
     }
 
-    /// returns a refernece to the underlying stream of this serializer
+    /// returns a reference to the underlying stream of this serializer
     pub fn stream(&self) -> &W {
         &self.stream
     }
 
-    /// returns a mutable refernece to the underlying stream of this serializer
+    /// returns a mutable reference to the underlying stream of this serializer
     pub fn stream_mut(&mut self) -> &mut W {
         &mut self.stream
     }
@@ -743,12 +743,12 @@ impl<R: std::io::Read> BinaryDeserializerFromStream<R> {
         self.stream
     }
 
-    /// returns a refernece to the underlying stream of this deserializer
+    /// returns a reference to the underlying stream of this deserializer
     pub fn stream(&self) -> &R {
         &self.stream
     }
 
-    /// returns a mutable refernece to the underlying stream of this deserializer
+    /// returns a mutable reference to the underlying stream of this deserializer
     pub fn stream_mut(&mut self) -> &mut R {
         &mut self.stream
     }

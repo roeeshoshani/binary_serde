@@ -209,7 +209,7 @@ fn gen_enum_deserialization_code(
     }
 }
 
-/// convets a PascalCase string to a CAPITAL_SNAKE_CASE string.
+/// converts a PascalCase string to a CAPITAL_SNAKE_CASE string.
 fn pascal_to_capital_snake_case(s: &str) -> String {
     let mut result = String::new();
     for (i, c) in s.chars().enumerate() {

@@ -30,7 +30,7 @@ struct GenImplParams {
     /// additional where predicates for the trait implementation.
     additional_where_predicates: Vec<syn::WherePredicate>,
 
-    /// the serailized size of the type.
+    /// the serialized size of the type.
     serialized_size: SerializedSizeExpr,
 
     /// the recursive array type of this type.
