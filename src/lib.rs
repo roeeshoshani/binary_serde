@@ -28,12 +28,14 @@
 //!   serializing/deserializing to/from data streams (`std::io::Read`/`std::io::Write`).
 //! - adds a bunch of convenience functions and structs which require `std` support.
 //!
+//! the `std` feature is enabled by default.
+//!
 //! # Example
 //! a simple example of serializing and deserializing an elf 32 bit relocation entry:
 //! ```
-//! use binary_serde::{binary_serde_bitfield, BinarySerde, Endianness};
+//! use binary_serde::{binary_serde_bitfield, BinarySerde, Endianness, BitfieldBitOrder};
 //!
-//! #[derive(Debug, BinarySerde, Default, PartialEq, Eq)]
+//! #[derive(Debug, BinarySerde, Clone, Copy, Default, PartialEq, Eq)]
 //! #[repr(u8)]
 //! enum Elf32RelocationType {
 //!     #[default]
@@ -78,7 +80,34 @@
 
 use core::marker::PhantomData;
 
-pub use binary_serde_macros::{binary_serde_bitfield, BinarySerde};
+/// an attribute for defining bitfields and implementing the `BinarySerde` trait for them.
+///
+/// you should add the `#[bits(...)]` attribute on each of the fields to specify their bit length.
+///
+/// the fields are treated as lsb first.
+///
+/// you can use any type that implements the `BinarySerde` trait as the type of a field in the bitfield.
+///
+/// # Example
+///
+/// ```
+/// use binary_serde::{binary_serde_bitfield, BitfieldBitOrder};
+///
+/// #[derive(Debug, Default, PartialEq, Eq)]
+/// #[binary_serde_bitfield(order = BitfieldBitOrder::LsbFirst)]
+/// struct Elf32RelocationInfo {
+///     #[bits(8)]
+///     ty: u8,
+///
+///     #[bits(24)]
+///     symbol_index: u32,
+/// }
+/// ```
+pub use binary_serde_macros::binary_serde_bitfield;
+
+/// a derive macro for automatically implementing the `BinarySerde` trait.
+pub use binary_serde_macros::BinarySerde;
+
 use recursive_array::{
     recursive_array_type_of_size, EmptyRecursiveArray, RecursiveArray, RecursiveArrayMultiplier,
     RecursiveArraySingleItem,
@@ -127,18 +156,9 @@ pub trait BinarySerde: Sized {
 
     /// serialize this value to a fixed size array using the given endianness.
     fn binary_serialize_to_array(&self, endianness: Endianness) -> Self::RecursiveArray {
-        let mut array: core::mem::MaybeUninit<Self::RecursiveArray> =
-            core::mem::MaybeUninit::uninit();
-        self.binary_serialize(
-            unsafe {
-                core::slice::from_raw_parts_mut(
-                    array.as_mut_ptr().cast::<u8>(),
-                    Self::SERIALIZED_SIZE,
-                )
-            },
-            endianness,
-        );
-        unsafe { array.assume_init() }
+        let mut array: Self::RecursiveArray = unsafe { core::mem::zeroed() };
+        self.binary_serialize(array.as_mut_slice(), endianness);
+        array
     }
 
     #[cfg(feature = "std")]
@@ -171,15 +191,8 @@ pub trait BinarySerde: Sized {
         stream: &mut R,
         endianness: Endianness,
     ) -> Result<Self, DeserializeFromError> {
-        let mut uninit_array: core::mem::MaybeUninit<Self::RecursiveArray> =
-            core::mem::MaybeUninit::uninit();
-        stream.read_exact(unsafe {
-            core::slice::from_raw_parts_mut(
-                uninit_array.as_mut_ptr().cast::<u8>(),
-                Self::SERIALIZED_SIZE,
-            )
-        })?;
-        let array = unsafe { uninit_array.assume_init() };
+        let mut array: Self::RecursiveArray = unsafe { core::mem::zeroed() };
+        stream.read_exact(array.as_mut_slice())?;
         Ok(Self::binary_deserialize(array.as_slice(), endianness)?)
     }
 }
@@ -195,7 +208,7 @@ pub enum DeserializeError {
 /// an error which can occur while deserializing from a data stream.
 #[derive(Debug, Error)]
 pub enum DeserializeFromError {
-    /// an io error has occured while reading from the stream.
+    /// an io error has occurred while reading from the stream.
     #[error("io error while reading from stream")]
     IoError(
         #[from]
@@ -203,7 +216,7 @@ pub enum DeserializeFromError {
         std::io::Error,
     ),
 
-    /// a deserialization error occured while trying to deserialize the bytes that were read from the stream.
+    /// a deserialization error occurred while trying to deserialize the bytes that were read from the stream.
     #[error("deserialization error")]
     DeserializeError(
         #[from]
@@ -215,7 +228,7 @@ pub enum DeserializeFromError {
 /// an error which can occur while serializing/deserializing to/from a safe buffer serializer/deserializer.
 #[derive(Debug, Error)]
 pub enum BinarySerdeBufSafeError {
-    /// a deserialization error occured while trying to deserialize the bytes that were read from the buffer.
+    /// a deserialization error occurred while trying to deserialize the bytes that were read from the buffer.
     #[error("deserialization error")]
     DeserializeError(
         #[from]
@@ -234,14 +247,9 @@ pub fn binary_serialize_into_vec<T: BinarySerde>(
     endianness: Endianness,
     vec: &mut Vec<u8>,
 ) {
-    vec.reserve(T::SERIALIZED_SIZE);
-    value.binary_serialize(
-        unsafe {
-            core::slice::from_raw_parts_mut(vec.as_mut_ptr().add(vec.len()), T::SERIALIZED_SIZE)
-        },
-        endianness,
-    );
-    unsafe { vec.set_len(vec.len() + T::SERIALIZED_SIZE) }
+    let orig_len = vec.len();
+    vec.resize(orig_len + T::SERIALIZED_SIZE, 0);
+    value.binary_serialize(&mut vec[orig_len..], endianness);
 }
 
 /// a serializer which serializes value into a vector of bytes.
@@ -279,12 +287,12 @@ impl BinarySerializerToVec {
         &self.buf
     }
 
-    /// returns a refernece to the underlying buffer of the serializer.
+    /// returns a reference to the underlying buffer of the serializer.
     pub fn buffer(&self) -> &Vec<u8> {
         &self.buf
     }
 
-    /// returns a mutable refernece to the underlying buffer of the serializer.
+    /// returns a mutable reference to the underlying buffer of the serializer.
     pub fn buffer_mut(&mut self) -> &mut Vec<u8> {
         &mut self.buf
     }
@@ -329,12 +337,12 @@ impl<W: std::io::Write> BinarySerializerToStream<W> {
         self.stream
     }
 
-    /// returns a refernece to the underlying stream of this serializer
+    /// returns a reference to the underlying stream of this serializer
     pub fn stream(&self) -> &W {
         &self.stream
     }
 
-    /// returns a mutable refernece to the underlying stream of this serializer
+    /// returns a mutable reference to the underlying stream of this serializer
     pub fn stream_mut(&mut self) -> &mut W {
         &mut self.stream
     }
@@ -735,12 +743,12 @@ impl<R: std::io::Read> BinaryDeserializerFromStream<R> {
         self.stream
     }
 
-    /// returns a refernece to the underlying stream of this deserializer
+    /// returns a reference to the underlying stream of this deserializer
     pub fn stream(&self) -> &R {
         &self.stream
     }
 
-    /// returns a mutable refernece to the underlying stream of this deserializer
+    /// returns a mutable reference to the underlying stream of this deserializer
     pub fn stream_mut(&mut self) -> &mut R {
         &mut self.stream
     }
@@ -991,9 +999,9 @@ impl BinarySerde for u8 {
         stream: &mut R,
         _endianness: Endianness,
     ) -> Result<Self, DeserializeFromError> {
-        let mut result: core::mem::MaybeUninit<Self> = core::mem::MaybeUninit::uninit();
-        stream.read_exact(unsafe { core::slice::from_raw_parts_mut(result.as_mut_ptr(), 1) })?;
-        Ok(unsafe { result.assume_init() })
+        let mut result = [0u8; 1];
+        stream.read_exact(&mut result)?;
+        Ok(result[0])
     }
 }
 
@@ -1028,10 +1036,9 @@ impl BinarySerde for i8 {
         stream: &mut R,
         _endianness: Endianness,
     ) -> Result<Self, DeserializeFromError> {
-        let mut result: core::mem::MaybeUninit<u8> = core::mem::MaybeUninit::uninit();
-        stream.read_exact(unsafe { core::slice::from_raw_parts_mut(result.as_mut_ptr(), 1) })?;
-        let byte = unsafe { result.assume_init() };
-        Ok(byte as i8)
+        let mut result = [0u8; 1];
+        stream.read_exact(&mut result)?;
+        Ok(result[0] as i8)
     }
 }
 
@@ -1066,10 +1073,9 @@ impl BinarySerde for bool {
         stream: &mut R,
         _endianness: Endianness,
     ) -> Result<Self, DeserializeFromError> {
-        let mut result: core::mem::MaybeUninit<u8> = core::mem::MaybeUninit::uninit();
-        stream.read_exact(unsafe { core::slice::from_raw_parts_mut(result.as_mut_ptr(), 1) })?;
-        let byte = unsafe { result.assume_init() };
-        Ok(byte != 0)
+        let mut result = [0u8; 1];
+        stream.read_exact(&mut result)?;
+        Ok(result[0] != 0)
     }
 }
 

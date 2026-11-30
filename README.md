@@ -1,5 +1,7 @@
 # binary_serde
 
+<!-- cargo-rdme start -->
+
 this is a crate which allows serializing and deserializing rust structs into a packed binary format.
 
 the format does exactly what you expect it to do, it just serializes all fields in order,
@@ -30,12 +32,14 @@ this crate provides a feature flag called `std` which enables a bunch of std rel
   serializing/deserializing to/from data streams (`std::io::Read`/`std::io::Write`).
 - adds a bunch of convenience functions and structs which require `std` support.
 
+the `std` feature is enabled by default.
+
 ## Example
 a simple example of serializing and deserializing an elf 32 bit relocation entry:
 ```rust
-use binary_serde::{binary_serde_bitfield, BinarySerde, Endianness};
+use binary_serde::{binary_serde_bitfield, BinarySerde, Endianness, BitfieldBitOrder};
 
-#[derive(Debug, BinarySerde, Default, PartialEq, Eq)]
+#[derive(Debug, BinarySerde, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u8)]
 enum Elf32RelocationType {
     #[default]
@@ -76,4 +80,4 @@ fn main() {
 }
 ```
 
-License: MIT
+<!-- cargo-rdme end -->

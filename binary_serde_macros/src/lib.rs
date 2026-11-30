@@ -4,33 +4,13 @@ use syn::parse_quote;
 mod bitfield;
 mod simple;
 
-/// a derive macro for automatically implementing the `BinarySerde` trait.
+// Internal implementation. See docs on re-export from `index_type`.
 #[proc_macro_derive(BinarySerde)]
 pub fn derive_binary_serde(input_tokens: proc_macro::TokenStream) -> proc_macro::TokenStream {
     simple::derive_binary_serde(input_tokens)
 }
 
-/// an attribute for defining bitfields and implementing the `BinarySerde` trait for them.
-///
-/// you should add the `#[bits(...)]` attribute on each of the fields to specify their bit length.
-///
-/// the fields are treated as lsb first.
-///
-/// you can use any type that implements the `BinarySerde` trait as the type of a field in the bitfield.
-///
-/// # Example
-///
-/// ```
-/// #[derive(Debug, Default, PartialEq, Eq)]
-/// #[binary_serde_bitfield]
-/// struct Elf32RelocationInfo {
-///     #[bits(8)]
-///     ty: u8,
-///
-///     #[bits(24)]
-///     symbol_index: u32,
-/// }
-/// ```
+// Internal implementation. See docs on re-export from `index_type`.
 #[proc_macro_attribute]
 pub fn binary_serde_bitfield(
     args: proc_macro::TokenStream,
@@ -50,7 +30,7 @@ struct GenImplParams {
     /// additional where predicates for the trait implementation.
     additional_where_predicates: Vec<syn::WherePredicate>,
 
-    /// the serailized size of the type.
+    /// the serialized size of the type.
     serialized_size: SerializedSizeExpr,
 
     /// the recursive array type of this type.
@@ -82,9 +62,7 @@ fn gen_impl(params: GenImplParams) -> proc_macro2::TokenStream {
             where
         }
     });
-    where_clause
-        .predicates
-        .extend(additional_where_predicates.into_iter());
+    where_clause.predicates.extend(additional_where_predicates);
     quote! {
         #[automatically_derived]
         impl #impl_generics ::binary_serde::BinarySerde for #type_ident #type_generics #where_clause {
@@ -161,7 +139,7 @@ impl core::ops::Add for SerializedSizeExpr {
         })
     }
 }
-impl<'a> core::ops::Add for &'a SerializedSizeExpr {
+impl core::ops::Add for &SerializedSizeExpr {
     type Output = SerializedSizeExpr;
 
     fn add(self, rhs: Self) -> Self::Output {

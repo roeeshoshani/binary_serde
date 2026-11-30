@@ -14,13 +14,18 @@ struct BitfieldArguments {
 }
 impl syn::parse::Parse for BitfieldArguments {
     fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
-        let ident = input.parse::<syn::Ident>()?;
-        if ident.to_string() != "order" {
-            return Err(syn::Error::new_spanned(ident, "expected an \"order\" argument"));
+        let ident = input
+            .parse::<syn::Ident>()
+            .map_err(|_| input.error("missing \"order\" argument"))?;
+        if ident != "order" {
+            return Err(syn::Error::new_spanned(
+                ident,
+                "expected an \"order\" argument",
+            ));
         }
         let _ = input.parse::<syn::Token![=]>()?;
-        Ok(Self{
-            bit_order: input.parse()?
+        Ok(Self {
+            bit_order: input.parse()?,
         })
     }
 }
@@ -44,7 +49,7 @@ pub fn binary_serde_bitfield(
                         Err(err) => return err.into(),
                     };
                     let total_bit_length: usize = field_bit_lengths.iter().sum();
-                    if total_bit_length % 8 != 0 {
+                    if !total_bit_length.is_multiple_of(8) {
                         let error_msg = format!("the total bit length of a bitfield must be byte aligned, but the total bit length of the bitfield is {}, which is not byte aligned", total_bit_length);
                         return quote_spanned!{
                             proc_macro2::Span::call_site() => compile_error!(#error_msg);
@@ -53,7 +58,7 @@ pub fn binary_serde_bitfield(
                     let length_in_bytes = total_bit_length / 8;
                     let field_types = named_fields.named.iter()
                         .map(|field| TypeExpr::from_type(&field.ty));
-                    let field_idents = 
+                    let field_idents =
                             named_fields.named.iter().map(|field| field.ident.as_ref().cloned().unwrap());
                     let trait_impl = gen_impl(GenImplParams {
                         additional_where_predicates: gen_predicates_for_field_types(field_types.clone()).collect(),
@@ -127,7 +132,7 @@ fn extract_field_bit_lengths(
                     return None;
                 }
                 let path_segment_ident = &path_segment.ident;
-                if path_segment_ident.to_string() != "bits" {
+                if path_segment_ident != "bits" {
                     return None;
                 }
                 Some((attr_index, attr_value))
@@ -166,26 +171,26 @@ fn gen_bitfield_serialization_code(
     field_idents: impl Iterator<Item = syn::Ident>,
     bit_order: &syn::Expr,
 ) -> proc_macro2::TokenStream {
-    let field_serializations: Vec<proc_macro2::TokenStream> =
-        field_idents
-            .zip(field_bit_lengths)
-            .map(|(field_ident, bit_length)| {
-                quote! {
-                    {
-                        let serialized = ::binary_serde::BinarySerde::binary_serialize_to_array(
-                            &self.#field_ident,
-                            endianness
-                        );
-                        let mut reader = ::binary_serde::LsbBitReader::new(
-                            ::binary_serde::recursive_array::RecursiveArray::as_slice(&serialized),
-                            endianness,
-                        );
-                        ::binary_serde::_copy_bits(
-                            &mut reader, &mut writer, #bit_length
-                        );
-                    }
+    let field_serializations: Vec<proc_macro2::TokenStream> = field_idents
+        .zip(field_bit_lengths)
+        .map(|(field_ident, bit_length)| {
+            quote! {
+                {
+                    let serialized = ::binary_serde::BinarySerde::binary_serialize_to_array(
+                        &self.#field_ident,
+                        endianness
+                    );
+                    let mut reader = ::binary_serde::LsbBitReader::new(
+                        ::binary_serde::recursive_array::RecursiveArray::as_slice(&serialized),
+                        endianness,
+                    );
+                    ::binary_serde::_copy_bits(
+                        &mut reader, &mut writer, #bit_length
+                    );
                 }
-            }).collect();
+            }
+        })
+        .collect();
     let field_serializations_reversed = {
         let mut reversed = field_serializations.clone();
         reversed.reverse();
@@ -213,10 +218,12 @@ fn gen_bitfield_deserialization_code(
     field_bit_lengths: &[usize],
     field_idents: impl Iterator<Item = syn::Ident>,
     field_types: impl Iterator<Item = TypeExpr>,
-    bit_order: &syn::Expr
+    bit_order: &syn::Expr,
 ) -> proc_macro2::TokenStream {
-    let field_initializers: Vec<proc_macro2::TokenStream> = field_idents.zip(field_types).zip(field_bit_lengths).map(
-        |((field_ident, field_type), bit_length)| {
+    let field_initializers: Vec<proc_macro2::TokenStream> = field_idents
+        .zip(field_types)
+        .zip(field_bit_lengths)
+        .map(|((field_ident, field_type), bit_length)| {
             let recursive_array_type = field_type.serialized_recursive_array_type();
             quote! {
                 #field_ident: {
@@ -236,8 +243,8 @@ fn gen_bitfield_deserialization_code(
                     )?
                 }
             }
-        },
-    ).collect();
+        })
+        .collect();
     let field_initializers_reversed = {
         let mut reversed = field_initializers.clone();
         reversed.reverse();
