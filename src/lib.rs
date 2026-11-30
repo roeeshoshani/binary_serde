@@ -35,7 +35,7 @@
 //! ```
 //! use binary_serde::{binary_serde_bitfield, BinarySerde, Endianness, BitfieldBitOrder};
 //!
-//! #[derive(Debug, BinarySerde, Default, PartialEq, Eq)]
+//! #[derive(Debug, BinarySerde, Clone, Copy, Default, PartialEq, Eq)]
 //! #[repr(u8)]
 //! enum Elf32RelocationType {
 //!     #[default]
@@ -156,18 +156,9 @@ pub trait BinarySerde: Sized {
 
     /// serialize this value to a fixed size array using the given endianness.
     fn binary_serialize_to_array(&self, endianness: Endianness) -> Self::RecursiveArray {
-        let mut array: core::mem::MaybeUninit<Self::RecursiveArray> =
-            core::mem::MaybeUninit::uninit();
-        self.binary_serialize(
-            unsafe {
-                core::slice::from_raw_parts_mut(
-                    array.as_mut_ptr().cast::<u8>(),
-                    Self::SERIALIZED_SIZE,
-                )
-            },
-            endianness,
-        );
-        unsafe { array.assume_init() }
+        let mut array: Self::RecursiveArray = unsafe { core::mem::zeroed() };
+        self.binary_serialize(array.as_mut_slice(), endianness);
+        array
     }
 
     #[cfg(feature = "std")]
@@ -200,15 +191,8 @@ pub trait BinarySerde: Sized {
         stream: &mut R,
         endianness: Endianness,
     ) -> Result<Self, DeserializeFromError> {
-        let mut uninit_array: core::mem::MaybeUninit<Self::RecursiveArray> =
-            core::mem::MaybeUninit::uninit();
-        stream.read_exact(unsafe {
-            core::slice::from_raw_parts_mut(
-                uninit_array.as_mut_ptr().cast::<u8>(),
-                Self::SERIALIZED_SIZE,
-            )
-        })?;
-        let array = unsafe { uninit_array.assume_init() };
+        let mut array: Self::RecursiveArray = unsafe { core::mem::zeroed() };
+        stream.read_exact(array.as_mut_slice())?;
         Ok(Self::binary_deserialize(array.as_slice(), endianness)?)
     }
 }
@@ -263,14 +247,9 @@ pub fn binary_serialize_into_vec<T: BinarySerde>(
     endianness: Endianness,
     vec: &mut Vec<u8>,
 ) {
-    vec.reserve(T::SERIALIZED_SIZE);
-    value.binary_serialize(
-        unsafe {
-            core::slice::from_raw_parts_mut(vec.as_mut_ptr().add(vec.len()), T::SERIALIZED_SIZE)
-        },
-        endianness,
-    );
-    unsafe { vec.set_len(vec.len() + T::SERIALIZED_SIZE) }
+    let orig_len = vec.len();
+    vec.resize(orig_len + T::SERIALIZED_SIZE, 0);
+    value.binary_serialize(&mut vec[orig_len..], endianness);
 }
 
 /// a serializer which serializes value into a vector of bytes.
@@ -1020,9 +999,9 @@ impl BinarySerde for u8 {
         stream: &mut R,
         _endianness: Endianness,
     ) -> Result<Self, DeserializeFromError> {
-        let mut result: core::mem::MaybeUninit<Self> = core::mem::MaybeUninit::uninit();
-        stream.read_exact(unsafe { core::slice::from_raw_parts_mut(result.as_mut_ptr(), 1) })?;
-        Ok(unsafe { result.assume_init() })
+        let mut result = [0u8; 1];
+        stream.read_exact(&mut result)?;
+        Ok(result[0])
     }
 }
 
@@ -1057,10 +1036,9 @@ impl BinarySerde for i8 {
         stream: &mut R,
         _endianness: Endianness,
     ) -> Result<Self, DeserializeFromError> {
-        let mut result: core::mem::MaybeUninit<u8> = core::mem::MaybeUninit::uninit();
-        stream.read_exact(unsafe { core::slice::from_raw_parts_mut(result.as_mut_ptr(), 1) })?;
-        let byte = unsafe { result.assume_init() };
-        Ok(byte as i8)
+        let mut result = [0u8; 1];
+        stream.read_exact(&mut result)?;
+        Ok(result[0] as i8)
     }
 }
 
@@ -1095,10 +1073,9 @@ impl BinarySerde for bool {
         stream: &mut R,
         _endianness: Endianness,
     ) -> Result<Self, DeserializeFromError> {
-        let mut result: core::mem::MaybeUninit<u8> = core::mem::MaybeUninit::uninit();
-        stream.read_exact(unsafe { core::slice::from_raw_parts_mut(result.as_mut_ptr(), 1) })?;
-        let byte = unsafe { result.assume_init() };
-        Ok(byte != 0)
+        let mut result = [0u8; 1];
+        stream.read_exact(&mut result)?;
+        Ok(result[0] != 0)
     }
 }
 
