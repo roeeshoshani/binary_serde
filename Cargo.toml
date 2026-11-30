@@ -1,6 +1,6 @@
 [package]
 name = "binary_serde"
-version = "1.0.25"
+version = "2.0.0"
 edition = "2021"
 authors = ["Roee Shoshani"]
 description = "simple binary serialization and deserialization"
