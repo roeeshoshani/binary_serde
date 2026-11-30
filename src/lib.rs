@@ -28,6 +28,8 @@
 //!   serializing/deserializing to/from data streams (`std::io::Read`/`std::io::Write`).
 //! - adds a bunch of convenience functions and structs which require `std` support.
 //!
+//! the `std` feature is enabled by default.
+//!
 //! # Example
 //! a simple example of serializing and deserializing an elf 32 bit relocation entry:
 //! ```
