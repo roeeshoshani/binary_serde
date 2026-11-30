@@ -62,18 +62,18 @@ pub fn derive_binary_serde(input_tokens: proc_macro::TokenStream) -> proc_macro:
             .into()
         }
         syn::Data::Union(_) => {
-            return quote_spanned! {
+            quote_spanned! {
                 proc_macro2::Span::call_site() => compile_error!("unions are not supported, only structs are supported");
             }
-            .into();
+            .into()
         }
     }
 }
 
 /// attempts to extract the enum's underlying representation type.
-fn enum_get_repr_type<'a>(
-    derive_input: &'a DeriveInput,
-) -> Result<&'a proc_macro2::TokenStream, proc_macro2::TokenStream> {
+fn enum_get_repr_type(
+    derive_input: &DeriveInput,
+) -> Result<&proc_macro2::TokenStream, proc_macro2::TokenStream> {
     let Some(repr_type) = derive_input.attrs.iter().find_map(|attr| {
         let syn::AttrStyle::Outer = &attr.style else {
             return None;
@@ -91,7 +91,7 @@ fn enum_get_repr_type<'a>(
         });
     };
 
-    if !is_enum_repr_type_sized_primitive_int(&repr_type) {
+    if !is_enum_repr_type_sized_primitive_int(repr_type) {
         return Err(quote_spanned! {
             proc_macro2::Span::call_site() => compile_error!("the enum's #[repr(...)] attribute must contain an explicitly sized primitive integer type (e.g., u32)");
         });

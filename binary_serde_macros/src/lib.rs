@@ -62,9 +62,7 @@ fn gen_impl(params: GenImplParams) -> proc_macro2::TokenStream {
             where
         }
     });
-    where_clause
-        .predicates
-        .extend(additional_where_predicates.into_iter());
+    where_clause.predicates.extend(additional_where_predicates);
     quote! {
         #[automatically_derived]
         impl #impl_generics ::binary_serde::BinarySerde for #type_ident #type_generics #where_clause {
@@ -141,7 +139,7 @@ impl core::ops::Add for SerializedSizeExpr {
         })
     }
 }
-impl<'a> core::ops::Add for &'a SerializedSizeExpr {
+impl core::ops::Add for &SerializedSizeExpr {
     type Output = SerializedSizeExpr;
 
     fn add(self, rhs: Self) -> Self::Output {

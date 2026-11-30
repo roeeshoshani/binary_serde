@@ -17,7 +17,7 @@ impl syn::parse::Parse for BitfieldArguments {
         let ident = input
             .parse::<syn::Ident>()
             .map_err(|_| input.error("missing \"order\" argument"))?;
-        if ident.to_string() != "order" {
+        if ident != "order" {
             return Err(syn::Error::new_spanned(
                 ident,
                 "expected an \"order\" argument",
@@ -49,7 +49,7 @@ pub fn binary_serde_bitfield(
                         Err(err) => return err.into(),
                     };
                     let total_bit_length: usize = field_bit_lengths.iter().sum();
-                    if total_bit_length % 8 != 0 {
+                    if !total_bit_length.is_multiple_of(8) {
                         let error_msg = format!("the total bit length of a bitfield must be byte aligned, but the total bit length of the bitfield is {}, which is not byte aligned", total_bit_length);
                         return quote_spanned!{
                             proc_macro2::Span::call_site() => compile_error!(#error_msg);
@@ -132,7 +132,7 @@ fn extract_field_bit_lengths(
                     return None;
                 }
                 let path_segment_ident = &path_segment.ident;
-                if path_segment_ident.to_string() != "bits" {
+                if path_segment_ident != "bits" {
                     return None;
                 }
                 Some((attr_index, attr_value))
