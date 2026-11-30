@@ -89,10 +89,10 @@ use core::marker::PhantomData;
 /// # Example
 ///
 /// ```
-/// use binary_serde::binary_serde_bitfield;
+/// use binary_serde::{binary_serde_bitfield, BitfieldBitOrder};
 ///
 /// #[derive(Debug, Default, PartialEq, Eq)]
-/// #[binary_serde_bitfield]
+/// #[binary_serde_bitfield(order = BitfieldBitOrder::LsbFirst)]
 /// struct Elf32RelocationInfo {
 ///     #[bits(8)]
 ///     ty: u8,

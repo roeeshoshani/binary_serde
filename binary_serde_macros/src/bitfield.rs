@@ -14,7 +14,9 @@ struct BitfieldArguments {
 }
 impl syn::parse::Parse for BitfieldArguments {
     fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
-        let ident = input.parse::<syn::Ident>()?;
+        let ident = input.parse::<syn::Ident>().map_err(|_| {
+            input.error("missing \"order\" argument")
+        })?;
         if ident.to_string() != "order" {
             return Err(syn::Error::new_spanned(ident, "expected an \"order\" argument"));
         }
